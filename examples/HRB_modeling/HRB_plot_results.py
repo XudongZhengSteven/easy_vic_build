@@ -8,6 +8,7 @@ import pickle
 from netCDF4 import Dataset, num2date
 import matplotlib.pyplot as plt
 import matplotlib as mpl
+import matplotlib.dates as mdates
 from matplotlib.patches import Patch
 from matplotlib.colors import TwoSlopeNorm
 from scipy.stats import gaussian_kde
@@ -199,7 +200,7 @@ def get_sim_vic(evb_dir_modeling, case_name, ind_num):
     return sim
 
 
-def get_obs_sim_all_inds(ind_num=5, case_num=8):
+def get_obs_sim_all_inds(ind_num=5, case_num=8, case_names=None):
     # get obs
     obs_cali = get_obs(evb_dir_modeling, get_type="calibration", station_names=station_names)
     obs_vali = get_obs(evb_dir_modeling, get_type="validation", station_names=station_names)
@@ -222,30 +223,54 @@ def get_obs_sim_all_inds(ind_num=5, case_num=8):
         sim_cali_case = {}
         sim_vali_case = {}
         
-        for case_n in range(1, case_num+1):
-            case_name = f"case{case_n}"
-            
-            sim = get_sim_rvic(evb_dir_modeling, case_name, ind_num, station_names=station_names)
-            
-            sim_cali_streamflow_all_ind = []
-            sim_vali_streamflow_all_ind = []
-            for num in range(ind_num):
-                sim_ind = sim[num]
+        if case_names is None:
+            for case_n in range(1, case_num+1):
+                case_name = f"case{case_n}"
                 
-                sim_cali_streamflow = sim_ind["cali"][f"streamflow(m3/s)_{name}"].filled(0)
-                sim_vali_streamflow = sim_ind["vali"][f"streamflow(m3/s)_{name}"].filled(0)
+                sim = get_sim_rvic(evb_dir_modeling, case_name, ind_num, station_names=station_names)
                 
-                sim_cali_streamflow_all_ind.append(sim_cali_streamflow)
-                sim_vali_streamflow_all_ind.append(sim_vali_streamflow)
+                sim_cali_streamflow_all_ind = []
+                sim_vali_streamflow_all_ind = []
+                for num in range(ind_num):
+                    sim_ind = sim[num]
+                    
+                    sim_cali_streamflow = sim_ind["cali"][f"streamflow(m3/s)_{name}"].filled(0)
+                    sim_vali_streamflow = sim_ind["vali"][f"streamflow(m3/s)_{name}"].filled(0)
+                    
+                    sim_cali_streamflow_all_ind.append(sim_cali_streamflow)
+                    sim_vali_streamflow_all_ind.append(sim_vali_streamflow)
+                
+                sim_cali_streamflow_all_ind = np.mean(np.array(sim_cali_streamflow_all_ind), axis=0)
+                sim_vali_streamflow_all_ind = np.mean(np.array(sim_vali_streamflow_all_ind), axis=0)
             
-            sim_cali_streamflow_all_ind = np.mean(np.array(sim_cali_streamflow_all_ind), axis=0)
-            sim_vali_streamflow_all_ind = np.mean(np.array(sim_vali_streamflow_all_ind), axis=0)
-        
-            sim_cali_case[case_name] = sim_cali_streamflow_all_ind
-            sim_vali_case[case_name] = sim_vali_streamflow_all_ind
-        
-        sim_cali_all_stations[name] = sim_cali_case
-        sim_vali_all_stations[name] = sim_vali_case
+                sim_cali_case[case_name] = sim_cali_streamflow_all_ind
+                sim_vali_case[case_name] = sim_vali_streamflow_all_ind
+            
+            sim_cali_all_stations[name] = sim_cali_case
+            sim_vali_all_stations[name] = sim_vali_case
+        else:
+            for case_name in case_names:
+                sim = get_sim_rvic(evb_dir_modeling, case_name, ind_num, station_names=station_names)
+                
+                sim_cali_streamflow_all_ind = []
+                sim_vali_streamflow_all_ind = []
+                for num in range(ind_num):
+                    sim_ind = sim[num]
+                    
+                    sim_cali_streamflow = sim_ind["cali"][f"streamflow(m3/s)_{name}"].filled(0)
+                    sim_vali_streamflow = sim_ind["vali"][f"streamflow(m3/s)_{name}"].filled(0)
+                    
+                    sim_cali_streamflow_all_ind.append(sim_cali_streamflow)
+                    sim_vali_streamflow_all_ind.append(sim_vali_streamflow)
+                
+                sim_cali_streamflow_all_ind = np.mean(np.array(sim_cali_streamflow_all_ind), axis=0)
+                sim_vali_streamflow_all_ind = np.mean(np.array(sim_vali_streamflow_all_ind), axis=0)
+            
+                sim_cali_case[case_name] = sim_cali_streamflow_all_ind
+                sim_vali_case[case_name] = sim_vali_streamflow_all_ind
+            
+            sim_cali_all_stations[name] = sim_cali_case
+            sim_vali_all_stations[name] = sim_vali_case
         
     return obs_cali_all_stations, obs_vali_all_stations, sim_cali_all_stations, sim_vali_all_stations
 
@@ -404,7 +429,6 @@ def plot_performance_table(ind_num=5, case_num=8):
     performance_table_vali_min = pd.DataFrame(np.min(performance_table_vali_arrays_combined, axis=0), index=[f"case{n+1}" for n in range(case_num)], columns=station_names)
     
     output_path = os.path.join(evb_dir_modeling.CalibrateVIC_dir, "performance_tables.xlsx")
-    output_format_path = os.path.join(evb_dir_modeling.CalibrateVIC_dir, "performance_tables_format.xlsx")
 
     with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
         performance_table_cali_mean.to_excel(writer, sheet_name='cali_mean')
@@ -415,7 +439,7 @@ def plot_performance_table(ind_num=5, case_num=8):
         performance_table_vali_min.to_excel(writer, sheet_name='vali_min')
 
 
-def plot_taylor(ind_num=5, case_num=8):    
+def plot_taylor(ind_num=5, case_num=8):
     # get obs
     obs_cali = get_obs(evb_dir_modeling, get_type="calibration", station_names=station_names)
     obs_vali = get_obs(evb_dir_modeling, get_type="validation", station_names=station_names)
@@ -767,7 +791,16 @@ def plot_fdc(ind_num=5, case_num=8):
     # plt.show(block=True)
     
     
-def plot_scatter_comparison(ind_num=5, case_num=8):
+def plot_scatter_comparison(
+    ind_num=5, case_num=8,
+    thinning_below_threshold=True,
+    thinning_fraction=0.1,
+    thinning_threshold=1000,
+    random_seed=42,
+    log_ax=True,
+):
+    np.random.seed(random_seed)
+    
     # get all
     obs_cali_all_stations, obs_vali_all_stations, sim_cali_all_stations, sim_vali_all_stations = get_obs_sim_all_inds(ind_num, case_num)
     
@@ -801,6 +834,20 @@ def plot_scatter_comparison(ind_num=5, case_num=8):
     # models_total = [sim_vali_shiquan_case1, sim_vali_shiquan_case5, sim_vali_shiquan_case7, sim_vali_shiquan_case8]
     # model_colors = ["red", "green", "blue", "purple"]
     
+    def get_thinned(obs, model):
+        if thinning_below_threshold:
+            mask_low = obs < thinning_threshold
+            idx_low = np.where(mask_low)[0]
+            n_keep = max(1, int(len(idx_low) * thinning_fraction))
+            idx_keep = np.random.choice(idx_low, size=n_keep, replace=False)
+            
+            mask = np.ones(len(obs), dtype=bool)
+            mask[idx_low] = False
+            mask[idx_keep] = True
+            return obs[mask], model[mask]
+        else:
+            return obs, model
+        
     # plot
     fig, axes = plt.subplots(1, 2, figsize=(8, 4), gridspec_kw={"left": 0.1, "right": 0.95, "bottom": 0.15, "top": 0.9, "wspace": 0.2})
     
@@ -820,13 +867,15 @@ def plot_scatter_comparison(ind_num=5, case_num=8):
     s = 10
     
     for i, (model_total, model_name, model_color) in enumerate(zip(models_total_left, model_names_left, model_colors)):        
-        axes[0].scatter(obs_total, model_total, facecolors='none', edgecolor=model_color, s=s, linewidth=linewidth, label=None, alpha=alpha, zorder=2)
+        obs_plot, model_plot = get_thinned(obs_total, model_total)
+        axes[0].scatter(obs_plot, model_plot, facecolors='none', edgecolor=model_color, s=s, linewidth=linewidth, label=None, alpha=alpha, zorder=2)
 
         p_total = np.polyfit(obs_total, model_total, deg=1, rcond=None, full=False, w=None, cov=False)
         axes[0].plot(np.arange(axes[0].get_xlim()[0], axes[0].get_xlim()[1], 1), np.polyval(p_total, np.arange(axes[0].get_xlim()[0], axes[0].get_xlim()[1], 1)), color=model_color, linestyle="-", linewidth=1, label=f"{model_name}: y = {p_total[0]:.2f}x + {p_total[1]:.2f}", zorder=3)
     
     for i, (model_total, model_name, model_color) in enumerate(zip(models_total_right, model_names_right, model_colors)):        
-        axes[1].scatter(obs_total, model_total, facecolors='none', edgecolor=model_color, s=s, linewidth=linewidth, label=None, alpha=alpha, zorder=2)
+        obs_plot, model_plot = get_thinned(obs_total, model_total)
+        axes[1].scatter(obs_plot, model_plot, facecolors='none', edgecolor=model_color, s=s, linewidth=linewidth, label=None, alpha=alpha, zorder=2)
 
         p_total = np.polyfit(obs_total, model_total, deg=1, rcond=None, full=False, w=None, cov=False)
         axes[1].plot(np.arange(axes[0].get_xlim()[0], axes[0].get_xlim()[1], 1), np.polyval(p_total, np.arange(axes[0].get_xlim()[0], axes[0].get_xlim()[1], 1)), color=model_color, linestyle="-", linewidth=1, label=f"{model_name}: y = {p_total[0]:.2f}x + {p_total[1]:.2f}", zorder=3)
@@ -843,7 +892,14 @@ def plot_scatter_comparison(ind_num=5, case_num=8):
     axes[0].annotate("(a)", xy=(0.02, 0.9), xycoords='axes fraction', fontsize=14, fontweight='bold')
     axes[1].annotate("(b)", xy=(0.02, 0.9), xycoords='axes fraction', fontsize=14, fontweight='bold')
     
-    fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case_40_best_inds", "Exp1_case15_case78_compare_scatter.tiff"), dpi=300)
+    if log_ax:
+        for ax in axes:
+            ax.set_xscale('log')
+            ax.set_yscale('log')
+            fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case_40_best_inds", "Exp1_case15_case78_compare_scatter_log_ax.tiff"), dpi=300)
+    else:
+    # plt.show(block=True)
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case_40_best_inds", "Exp1_case15_case78_compare_scatter.tiff"), dpi=300)
     plt.show(block=True)
 
 
@@ -964,6 +1020,117 @@ def plot_water_balance_comparison_pie(ind_num=5, case_num=8):
     plt.show(block=True)
     
 
+def plot_water_balance_comparison_barchart(ind_num=5, case_num=8):
+    import numpy as np
+    import matplotlib.pyplot as plt
+    import os
+
+    # 获取所有 case 模拟结果
+    sim_all_cases = {}
+    for case_n in range(1, case_num+1):
+        case_name = f"case{case_n}"
+        sim = get_sim_vic(evb_dir_modeling, case_name, ind_num)
+        sim_all_cases[case_name] = sim
+
+    period = "vali"
+
+    cases_names = ["case1", "case5", "case7", "case8"]
+    cases_names_plot = ["Case 1", "Case 5", "Case 7", "Case 8"]
+    ratio_list_cases = {}
+
+    # 计算各成分比例
+    for case_name in cases_names:
+        sim_case = sim_all_cases[case_name]
+
+        sim_case_baseflow = np.array([sim_case[key][period]["OUT_BASEFLOW"] for key in sim_case.keys()])
+        fill_value_ = sim_case[list(sim_case.keys())[0]][period]["OUT_BASEFLOW"].fill_value
+        sim_case_baseflow[sim_case_baseflow == fill_value_] = np.nan
+        sim_case_baseflow = np.nanmean(sim_case_baseflow, axis=0)
+        sim_case_baseflow = np.nanmean(sim_case_baseflow, axis=(1,2))
+        sim_case_baseflow_det = (sim_case_baseflow[1:] + sim_case_baseflow[:-1]) / 2
+        sim_case_baseflow_det_sum = np.sum(sim_case_baseflow_det)
+
+        sim_case_runoff = np.array([sim_case[key][period]["OUT_RUNOFF"] for key in sim_case.keys()])
+        fill_value_ = sim_case[list(sim_case.keys())[0]][period]["OUT_RUNOFF"].fill_value
+        sim_case_runoff[sim_case_runoff == fill_value_] = np.nan
+        sim_case_runoff = np.nanmean(sim_case_runoff, axis=0)
+        sim_case_runoff = np.nanmean(sim_case_runoff, axis=(1,2))
+        sim_case_runoff_det = (sim_case_runoff[1:] + sim_case_runoff[:-1]) / 2
+        sim_case_runoff_det_sum = np.sum(sim_case_runoff_det)
+
+        sim_case_evap = np.array([sim_case[key][period]["OUT_EVAP"] for key in sim_case.keys()])
+        fill_value_ = sim_case[list(sim_case.keys())[0]][period]["OUT_EVAP"].fill_value
+        sim_case_evap[sim_case_evap == fill_value_] = np.nan
+        sim_case_evap = np.nanmean(sim_case_evap, axis=0)
+        sim_case_evap = np.nanmean(sim_case_evap, axis=(1,2))
+        sim_case_evap_det = (sim_case_evap[1:] + sim_case_evap[:-1]) / 2
+        sim_case_evap_det_sum = np.sum(sim_case_evap_det)
+
+        sim_case_sm = np.array([sim_case[key][period]["OUT_SOIL_MOIST"] for key in sim_case.keys()])
+        fill_value_ = sim_case[list(sim_case.keys())[0]][period]["OUT_SOIL_MOIST"].fill_value
+        sim_case_sm[sim_case_sm == fill_value_] = np.nan
+        sim_case_sm = np.nanmean(sim_case_sm, axis=0)
+        sim_case_sm = np.nansum(sim_case_sm, axis=1)
+        sim_case_sm = np.nanmean(sim_case_sm, axis=(1,2))
+        sim_case_sm_det = sim_case_sm[1:] - sim_case_sm[:-1]
+        sim_case_sm_det_sum = np.sum(np.abs(sim_case_sm_det))
+
+        sum_all = sim_case_baseflow_det_sum + sim_case_runoff_det_sum + sim_case_evap_det_sum + sim_case_sm_det_sum
+
+        ratio_list_cases[case_name] = {
+            "runoff": sim_case_runoff_det_sum / sum_all,
+            "baseflow": sim_case_baseflow_det_sum / sum_all,
+            "evap": sim_case_evap_det_sum / sum_all,
+            "sm": sim_case_sm_det_sum / sum_all,
+        }
+
+    # 绘制 stacked bar chart
+    labels = ["runoff", "baseflow", "evap", "sm"]
+    color_map = {
+        "runoff": "#3B5BA5",
+        "baseflow": "#9C0C0A",
+        "evap": "#63BD00",
+        "sm": "gray",
+    }
+
+    x = np.arange(len(cases_names)) * 0.8
+    width = 0.5
+    bottom = np.zeros(len(cases_names), dtype=float)
+
+    fig, ax = plt.subplots(figsize=(10,6))
+
+    for label in labels:
+        values = np.array([ratio_list_cases[case][label] for case in cases_names], dtype=float)
+        bars = ax.bar(x, values, width=width, bottom=bottom,
+                      color=color_map[label], edgecolor='white', linewidth=1.5,
+                      label=label, alpha=0.9, zorder=3)
+        for bar, val, btm in zip(bars, values, bottom):
+            height = bar.get_height()
+            if height > 0.05:
+                ax.text(bar.get_x() + bar.get_width()/2, btm + height/2,
+                        f"{val*100:.1f}%", ha='center', va='center', fontsize=15, color='white', fontweight='bold')  # 
+        bottom += values
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(cases_names_plot, fontsize=18)  # , fontweight='bold'
+    ax.tick_params(axis='y', labelsize=15) 
+    ax.set_ylabel("Proportion", fontsize=18)  # , fontweight='bold'
+    ax.set_ylim(-0.001, 1.001)
+    ax.yaxis.grid(True, linestyle='--', alpha=0.5, zorder=0)
+    # ax.set_facecolor('#F9F9F9')
+    # fig.patch.set_facecolor('white')
+    ax.spines['bottom'].set_zorder(10)
+    # Legend 放到右侧图外
+    # ax.legend(fontsize=10, loc='center left', bbox_to_anchor=(1,0.5), frameon=False)
+
+    plt.tight_layout()
+
+    # 保存 TIFF
+    save_path = os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case_40_best_inds",
+                             "Exp1_case15_case78_compare_barchart.tiff")
+    fig.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.show(block=True)
+    
 def plot_spatial_pattern(ind_num=5, case_num=8):
     # loop for cases
     sim_all_cases = {}
@@ -1145,7 +1312,7 @@ def plot_spatial_pattern(ind_num=5, case_num=8):
     fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case_40_best_inds", "Exp1_case15_case78_compare_spatial_pattern.tiff"), dpi=300)
     plt.show(block=True)
 
-def plot_parameter_identifiability_NSGAII_case1(cp_cases, case_name="case1"):
+def plot_parameter_identifiability_NSGAII_case1(cp_cases, case_name="case1", cns_thesis_plot=False):
     cp_case = cp_cases[case_name]
     all_pop = cp_case["all_pop"]
     all_pop_flatten = [y for x in all_pop for y in x]
@@ -1163,20 +1330,41 @@ def plot_parameter_identifiability_NSGAII_case1(cp_cases, case_name="case1"):
     # params_case["g_params"] = set_g_params_soilGrids_layer(params_case["g_params"])
     # pm = ParamManager(params_case)
     # free_param_names = pm.vector_names(get_free=True)
-    free_param_names_plot = [
-        r"$g_{10}$",
-        r"$z_{1}$",
-        r"$z_{2}$",
-        r"$b$",
-        r"$D_{1}$",
-        r"$D_{2}$",
-        r"$D_{3}$",
-        r"$tp$",
-        r"$\mu$",
-        r"$m$",
-        r"$v$",
-        r"$D$"
-    ]
+    
+    # for cns thesis
+    if cns_thesis_plot:
+        free_param_names_plot = [
+            r"$g_{1}$",
+            r"$g_{2}$",
+            r"$g_{3}$",
+            r"$b_{infilt}$",
+            r"$D_{1}$",
+            r"$D_{2}$",
+            r"$D_{3}$",
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$v$",
+            r"$D$"
+        ]
+    
+    else:
+        free_param_names_plot = [
+            r"$g_{10}$",
+            r"$z_{1}$",
+            r"$z_{2}$",
+            r"$b$",
+            r"$D_{1}$",
+            r"$D_{2}$",
+            r"$D_{3}$",
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$v$",
+            r"$D$"
+        ]
+        
+    
     n_free_param = len(free_param_names_plot)
     
     fig, axes = plt.subplots(
@@ -1284,11 +1472,14 @@ def plot_parameter_identifiability_NSGAII_case1(cp_cases, case_name="case1"):
         pad=0.02
     )
     cbar.set_label("Normalized kernel density", fontsize=16)
-    fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
+    if cns_thesis_plot:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}_cns_thesis.tiff"), dpi=300)
+    else:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
     plt.show(block=True)
     
 
-def plot_parameter_identifiability_NSGAII_case5(cp_cases, case_name="case5"):
+def plot_parameter_identifiability_NSGAII_case5(cp_cases, case_name="case5", cns_thesis_plot=False):
     cp_case = cp_cases[case_name]
     all_pop = cp_case["all_pop"]
     all_pop_flatten = [y for x in all_pop for y in x]
@@ -1309,35 +1500,70 @@ def plot_parameter_identifiability_NSGAII_case5(cp_cases, case_name="case5"):
     # pm = ParamManager(params_case)
     # free_param_names = pm.vector_names(get_free=True)
     
-    free_param_names_plot = [
-        r"$g_{1}$",
-        r"$g_{2}$",
-        r"$g_{3}$",
-        r"$g_{4}$",
-        r"$g_{5}$",
-        r"$g_{10,1}$",
-        r"$g_{10,2}$",
-        r"$g_{10,3}$",
-        r"$g_{10,4}$",
-        r"$g_{10,5}$",
-        r"$z_{1,1}$",
-        r"$z_{2,1}$",
-        r"$z_{1,2}$",
-        r"$z_{2,2}$",
-        r"$z_{1,3}$",
-        r"$z_{2,3}$",
-        r"$z_{1,4}$",
-        r"$z_{2,4}$",
-        r"$z_{1,5}$",
-        r"$z_{2,5}$",
-        r"$tp$",
-        r"$\mu$",
-        r"$m$",
-        r"$g_{6}$",
-        r"$g_{7}$",
-        r"$g_{8}$",
-        r"$g_{9}$",
-    ]
+    if cns_thesis_plot:
+        free_param_names_plot = [
+            r"$g_{4}$",
+            r"$g_{5}$",
+            
+            r"$g_{6}$",
+            r"$g_{7}$",
+            r"$g_{8}$",
+            
+            r"$g_{1,1}$",
+            r"$g_{1,2}$",
+            r"$g_{1,3}$",
+            r"$g_{1,4}$",
+            r"$g_{1,5}$",
+            
+            r"$g_{2,1}$",
+            r"$g_{3,1}$",
+            r"$g_{2,2}$",
+            r"$g_{3,2}$",
+            r"$g_{2,3}$",
+            r"$g_{3,3}$",
+            r"$g_{2,4}$",
+            r"$g_{3,4}$",
+            r"$g_{2,5}$",
+            r"$g_{3,5}$",
+            
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$g_{9}$",
+            r"$g_{10}$",
+            r"$g_{11}$",
+            r"$g_{12}$",
+        ]
+    else:
+        free_param_names_plot = [
+            r"$g_{1}$",
+            r"$g_{2}$",
+            r"$g_{3}$",
+            r"$g_{4}$",
+            r"$g_{5}$",
+            r"$g_{10,1}$",
+            r"$g_{10,2}$",
+            r"$g_{10,3}$",
+            r"$g_{10,4}$",
+            r"$g_{10,5}$",
+            r"$z_{1,1}$",
+            r"$z_{2,1}$",
+            r"$z_{1,2}$",
+            r"$z_{2,2}$",
+            r"$z_{1,3}$",
+            r"$z_{2,3}$",
+            r"$z_{1,4}$",
+            r"$z_{2,4}$",
+            r"$z_{1,5}$",
+            r"$z_{2,5}$",
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$g_{6}$",
+            r"$g_{7}$",
+            r"$g_{8}$",
+            r"$g_{9}$",
+        ]
     
     n_free_param = len(free_param_names_plot)
     
@@ -1452,11 +1678,15 @@ def plot_parameter_identifiability_NSGAII_case5(cp_cases, case_name="case5"):
     )
     cbar.set_label("Normalized kernel density", fontsize=20)
     cbar.ax.tick_params(labelsize=16)
-    fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
+    if cns_thesis_plot:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}_cns_thesis.tiff"), dpi=300)
+    else:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
+        
     plt.show(block=True)
 
 
-def plot_parameter_identifiability_CMAES_case7(cp_cases, case_name="case7"):
+def plot_parameter_identifiability_CMAES_case7(cp_cases, case_name="case7", cns_thesis_plot=False):
     cp_case = cp_cases[case_name]
     all_pop = cp_case["all_pop"]
     all_pop_flatten = [y for x in all_pop for y in x]
@@ -1473,20 +1703,36 @@ def plot_parameter_identifiability_CMAES_case7(cp_cases, case_name="case7"):
     # pm = ParamManager(params_case)
     # free_param_names = pm.vector_names(get_free=True)
     
-    free_param_names_plot = [
-        r"$g_{10}$",
-        r"$z_{1}$",
-        r"$z_{2}$",
-        r"$b$",
-        r"$D_{1}$",
-        r"$D_{2}$",
-        r"$D_{3}$",
-        r"$tp$",
-        r"$\mu$",
-        r"$m$",
-        r"$v$",
-        r"$D$"
-    ]
+    if cns_thesis_plot:
+        free_param_names_plot = [
+            r"$g_{1}$",
+            r"$g_{2}$",
+            r"$g_{3}$",
+            r"$b_{infilt}$",
+            r"$D_{1}$",
+            r"$D_{2}$",
+            r"$D_{3}$",
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$v$",
+            r"$D$"
+        ]
+    else:
+        free_param_names_plot = [
+            r"$g_{10}$",
+            r"$z_{1}$",
+            r"$z_{2}$",
+            r"$b$",
+            r"$D_{1}$",
+            r"$D_{2}$",
+            r"$D_{3}$",
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$v$",
+            r"$D$"
+        ]
     
     n_free_param = len(free_param_names_plot)
     
@@ -1595,11 +1841,14 @@ def plot_parameter_identifiability_CMAES_case7(cp_cases, case_name="case7"):
         pad=0.02
     )
     cbar.set_label("Normalized kernel density", fontsize=14)
-    fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
+    if cns_thesis_plot:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}_cns_thesis.tiff"), dpi=300)
+    else:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
     plt.show(block=True)
     
     
-def plot_parameter_identifiability_CMAES_case8(cp_cases, case_name="case8"):
+def plot_parameter_identifiability_CMAES_case8(cp_cases, case_name="case8", cns_thesis_plot=False):
     cp_case = cp_cases[case_name]
     all_pop = cp_case["all_pop"]
     all_pop_flatten = [y for x in all_pop for y in x]
@@ -1617,36 +1866,70 @@ def plot_parameter_identifiability_CMAES_case8(cp_cases, case_name="case8"):
     # params_case["rvic_params"] = rvic_params_spatial
     # pm = ParamManager(params_case)
     # free_param_names = pm.vector_names(get_free=True)
-    
-    free_param_names_plot = [
-        r"$g_{1}$",
-        r"$g_{2}$",
-        r"$g_{3}$",
-        r"$g_{4}$",
-        r"$g_{5}$",
-        r"$g_{10,1}$",
-        r"$g_{10,2}$",
-        r"$g_{10,3}$",
-        r"$g_{10,4}$",
-        r"$g_{10,5}$",
-        r"$z_{1,1}$",
-        r"$z_{2,1}$",
-        r"$z_{1,2}$",
-        r"$z_{2,2}$",
-        r"$z_{1,3}$",
-        r"$z_{2,3}$",
-        r"$z_{1,4}$",
-        r"$z_{2,4}$",
-        r"$z_{1,5}$",
-        r"$z_{2,5}$",
-        r"$tp$",
-        r"$\mu$",
-        r"$m$",
-        r"$g_{6}$",
-        r"$g_{7}$",
-        r"$g_{8}$",
-        r"$g_{9}$",
-    ]
+    if cns_thesis_plot:
+        free_param_names_plot = [
+            r"$g_{4}$",
+            r"$g_{5}$",
+            
+            r"$g_{6}$",
+            r"$g_{7}$",
+            r"$g_{8}$",
+            
+            r"$g_{1,1}$",
+            r"$g_{1,2}$",
+            r"$g_{1,3}$",
+            r"$g_{1,4}$",
+            r"$g_{1,5}$",
+            
+            r"$g_{2,1}$",
+            r"$g_{3,1}$",
+            r"$g_{2,2}$",
+            r"$g_{3,2}$",
+            r"$g_{2,3}$",
+            r"$g_{3,3}$",
+            r"$g_{2,4}$",
+            r"$g_{3,4}$",
+            r"$g_{2,5}$",
+            r"$g_{3,5}$",
+            
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$g_{9}$",
+            r"$g_{10}$",
+            r"$g_{11}$",
+            r"$g_{12}$",
+        ]
+    else:
+        free_param_names_plot = [
+            r"$g_{1}$",
+            r"$g_{2}$",
+            r"$g_{3}$",
+            r"$g_{4}$",
+            r"$g_{5}$",
+            r"$g_{10,1}$",
+            r"$g_{10,2}$",
+            r"$g_{10,3}$",
+            r"$g_{10,4}$",
+            r"$g_{10,5}$",
+            r"$z_{1,1}$",
+            r"$z_{2,1}$",
+            r"$z_{1,2}$",
+            r"$z_{2,2}$",
+            r"$z_{1,3}$",
+            r"$z_{2,3}$",
+            r"$z_{1,4}$",
+            r"$z_{2,4}$",
+            r"$z_{1,5}$",
+            r"$z_{2,5}$",
+            r"$tp$",
+            r"$\mu$",
+            r"$m$",
+            r"$g_{6}$",
+            r"$g_{7}$",
+            r"$g_{8}$",
+            r"$g_{9}$",
+        ]
     
     n_free_param = len(free_param_names_plot)
     
@@ -1760,18 +2043,21 @@ def plot_parameter_identifiability_CMAES_case8(cp_cases, case_name="case8"):
     )
     cbar.set_label("Normalized kernel density", fontsize=20)
     cbar.ax.tick_params(labelsize=16)
-    fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
+    if cns_thesis_plot:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}_cns_thesis.tiff"), dpi=300)
+    else:
+        fig.savefig(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps", f"Exp1_case15_case78_compare_parameter_identifiability_{case_name}.tiff"), dpi=300)
     plt.show(block=True)
 
 
-def plot_parameter_identifiability():
+def plot_parameter_identifiability(cns_thesis_plot=False):
     cp_cases = get_calibration_cps(evb_dir_modeling, case_num=8)
     
-    plot_parameter_identifiability_NSGAII_case1(cp_cases)
-    plot_parameter_identifiability_CMAES_case7(cp_cases)
+    plot_parameter_identifiability_NSGAII_case1(cp_cases, cns_thesis_plot=cns_thesis_plot)
+    plot_parameter_identifiability_CMAES_case7(cp_cases, cns_thesis_plot=cns_thesis_plot)
     
-    plot_parameter_identifiability_NSGAII_case5(cp_cases)
-    plot_parameter_identifiability_CMAES_case8(cp_cases)
+    plot_parameter_identifiability_NSGAII_case5(cp_cases, cns_thesis_plot=cns_thesis_plot)
+    plot_parameter_identifiability_CMAES_case8(cp_cases, cns_thesis_plot=cns_thesis_plot)
 
 
 def plot_calibration_process(case_name="case1"):
@@ -2944,19 +3230,437 @@ def plot_high_flow_low_flow_compare_Exp_1():
     
     plt.show(block=True)
 
+
+def plot_RVIC_param_MPR_refinement():
+    home = r"F:\research\Research\ModelingUncertainty_hanjiang\modeling\HRB_shiquan_6km\CalibrateVIC\case_rvic_params_compare_case3_runoff_base\case4"
+    param_level1_fn = "params_level1_cali0.nc"
+    flow_direction_fn = "flow_direction_file.nc"
+    
+    ds_param = Dataset(os.path.join(home, param_level1_fn))
+    ds_flow = Dataset(os.path.join(home, flow_direction_fn))
+
+    plot_vars = [
+        ("slope", ds_param),
+        ("Source_Area", ds_flow),
+        ("velocity", ds_flow),
+        ("Flow_Distance", ds_flow),
+        ("diffusion", ds_flow),
+    ]
+
+    cmap_map = {
+        "slope": "terrain",
+        "Source_Area": "viridis",
+        "velocity": "plasma",
+        "Flow_Distance": "cividis",
+        "diffusion": "magma",
+    }
+
+    figsize = (6, 5)
+
+    for var_name, ds in plot_vars:
+        if var_name not in ds.variables:
+            print(f"{var_name} not found, skip.")
+            continue
+
+        var = ds.variables[var_name][:]
+        
+        fill_value = getattr(ds.variables[var_name], "_FillValue", None)
+        if fill_value is not None:
+            var = np.where(var == fill_value, np.nan, var)
+
+        if var.ndim == 3:
+            var = var[0, :, :]
+
+        fig, ax = plt.subplots(figsize=figsize)
+
+        im = ax.imshow(var, cmap=cmap_map[var_name])
+        cbar = plt.colorbar(im, ax=ax, shrink=0.8)
+
+        # ax.set_title(var_name, fontsize=14, fontweight='bold')
+
+        ax.set_xticks([])
+        ax.set_yticks([])
+
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+
+        save_path = os.path.join(home, f"{var_name}.tiff")
+        fig.savefig(save_path, dpi=300, bbox_inches='tight')
+
+        plt.close(fig)
+
+    ds_param.close()
+    ds_flow.close()
+    
+    
+def plot_case4_transferability(ind_num=5, case_num=1):
+    station_name_transferability = "lianghekou"
+    compare_names = ["case4", f"case4_transferability_{station_name_transferability}"]
+    
+    # plot_performance_table
+    plot_performance_table_bool = False
+    
+    if plot_performance_table_bool:
+        # get obs
+        obs_cali = get_obs(evb_dir_modeling, get_type="calibration", station_names=station_names)
+        obs_vali = get_obs(evb_dir_modeling, get_type="validation", station_names=station_names)
+        
+        performance_table_cali_arrays = {}
+        performance_table_vali_arrays = {}
+        for num in range(ind_num):
+            performance_table_cali_array = np.zeros((case_num, len(station_names)))
+            performance_table_vali_array = np.zeros((case_num, len(station_names)))
+            performance_table_cali_arrays[num] = performance_table_cali_array
+            performance_table_vali_arrays[num] = performance_table_vali_array
+        
+        case_name = compare_names[1]
+        
+        # get sim
+        sim = get_sim_rvic(evb_dir_modeling, case_name, ind_num, station_names=station_names)
+        
+        # evaluate
+        for name in station_names:
+            for num in range(ind_num):
+                sim_ind = sim[num]
+
+                sim_cali_streamflow = sim_ind["cali"][f"streamflow(m3/s)_{name}"].filled(0)
+                sim_vali_streamflow = sim_ind["vali"][f"streamflow(m3/s)_{name}"].filled(0)
+
+                obs_cali_streamflow = obs_cali[f"streamflow(m3/s)_{name}"].values.flatten()
+                obs_vali_streamflow = obs_vali[f"streamflow(m3/s)_{name}"].values.flatten()
+                
+                KGE_m_cali = EvaluationMetric(sim_cali_streamflow, obs_cali_streamflow).KGE_m()
+                KGE_m_vali = EvaluationMetric(sim_vali_streamflow, obs_vali_streamflow).KGE_m()
+                
+                performance_table_cali_arrays[num][0, station_names.index(name)] = KGE_m_cali
+                performance_table_vali_arrays[num][0, station_names.index(name)] = KGE_m_vali
+        
+        # arrays combine
+        performance_table_cali_arrays_combined = [performance_table_cali_arrays[key] for key in performance_table_cali_arrays.keys()]
+        performance_table_vali_arrays_combined = [performance_table_vali_arrays[key] for key in performance_table_vali_arrays.keys()]
+        
+        # save
+        performance_table_cali_mean = pd.DataFrame(np.mean(performance_table_cali_arrays_combined, axis=0), index=[case_name], columns=station_names)
+        performance_table_vali_mean = pd.DataFrame(np.mean(performance_table_vali_arrays_combined, axis=0), index=[case_name], columns=station_names)
+        
+        performance_table_cali_max = pd.DataFrame(np.max(performance_table_cali_arrays_combined, axis=0), index=[case_name], columns=station_names)
+        performance_table_vali_max = pd.DataFrame(np.max(performance_table_vali_arrays_combined, axis=0), index=[case_name], columns=station_names)
+        
+        performance_table_cali_min = pd.DataFrame(np.min(performance_table_cali_arrays_combined, axis=0), index=[case_name], columns=station_names)
+        performance_table_vali_min = pd.DataFrame(np.min(performance_table_vali_arrays_combined, axis=0), index=[case_name], columns=station_names)
+        
+        output_path = os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case4_transferability", f"performance_tables_{compare_names[1]}.xlsx")
+
+        with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
+            performance_table_cali_mean.to_excel(writer, sheet_name='cali_mean')
+            performance_table_vali_mean.to_excel(writer, sheet_name='vali_mean')
+            performance_table_cali_max.to_excel(writer, sheet_name='cali_max')
+            performance_table_vali_max.to_excel(writer, sheet_name='vali_max')
+            performance_table_cali_min.to_excel(writer, sheet_name='cali_min')
+            performance_table_vali_min.to_excel(writer, sheet_name='vali_min')
+        
+    # plot_performance_statistical_evaluation
+    plot_performance_statistical_evaluation_bool = False
+    if plot_performance_statistical_evaluation_bool:
+        cps_home = os.path.join(os.path.join(evb_dir_modeling.CalibrateVIC_dir, "calibration_cps"))
+        max_num = 40
+        
+        first_num_best_ind_fitness_all = {}
+        for case_name in compare_names:
+            cp_path_dir = os.path.join(cps_home, case_name + "_40")
+            cp_path_fn = [fn for fn in os.listdir(cp_path_dir) if fn.endswith(".pkl")][0]
+            cp_path = os.path.join(cp_path_dir, cp_path_fn)
+            # first_num_data = get_inds_NSGAII(evb_dir_modeling, ind_num=None, max_num=max_num, percentile=percentile, cp_path=cp_path)
+            first_num_data = get_inds_NSGAII(evb_dir_modeling, ind_num=40, max_num=max_num, percentile=None, cp_path=cp_path)
+            first_num_best_ind_fitness_all[case_name] = first_num_data["first_num_best_ind_fitness"]
+        
+        cases = list(first_num_best_ind_fitness_all.keys())
+        df_ttest = pd.DataFrame(index=cases, columns=cases, dtype=object)
+        for case1, case2 in itertools.product(cases, repeat=2):
+            x = first_num_best_ind_fitness_all[case1]
+            y = first_num_best_ind_fitness_all[case2]
+            
+            if case1 == case2:
+                df_ttest.loc[case1, case2] = None
+            else:
+                t_stat, p_val = ttest_ind(x, y, equal_var=False)  # Welch t-test
+                
+                if p_val < 0.05:
+                    sig = '*'
+                elif p_val < 0.01:
+                    sig = '**'
+                else:
+                    sig = ''
+                
+                df_ttest.loc[case1, case2] = f"{t_stat:.3f}{sig}" # f"t={t_stat:.3f}, p={p_val:.3f}{sig}"
+
+        print(df_ttest)
+        
+        output_path = os.path.join(evb_dir_modeling.CalibrateVIC_dir, "case4_transferability", f"metrics_ttest_shiquan_case4_vs_{compare_names[1]}.xlsx")
+        with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
+            df_ttest.to_excel(writer)
+        
+    # plot_scatter_comparison
+    plot_scatter_comparison_bool = True
+    if plot_scatter_comparison_bool:
+        # get all
+        obs_cali_all_stations, obs_vali_all_stations, sim_cali_all_stations, sim_vali_all_stations = get_obs_sim_all_inds(ind_num, case_num, case_names=compare_names)
+        
+        # plot station
+        obs_cali_station = obs_cali_all_stations[station_name_transferability]
+        obs_vali_station = obs_vali_all_stations[station_name_transferability]
+        sim_cali_station = sim_cali_all_stations[station_name_transferability]
+        sim_vali_station = sim_vali_all_stations[station_name_transferability]
+        
+        # get cases
+        sim_cali_station_case4 = sim_cali_station["case4"]
+        sim_cali_station_case4_transferability = sim_cali_station[compare_names[1]]
+        
+        sim_vali_station_case4 = sim_vali_station["case4"]
+        sim_vali_station_case4_transferability = sim_vali_station[compare_names[1]]
+        
+        total_obs_station = np.concatenate([obs_cali_station, obs_vali_station])
+        total_obs_station_series = pd.Series(total_obs_station, index=total_date_eval)
+        total_obs_station_monthly = total_obs_station_series.groupby(total_obs_station_series.index.month).mean().reindex(np.arange(1, 13))
+        
+        case_series_dict = {
+            "case4": {
+                "title": "Case 4",
+                "sim_cali": sim_cali_station_case4,
+                "sim_vali": sim_vali_station_case4,
+            },
+            "case4_transferability": {
+                "title": "Case 4 Transferability",
+                "sim_cali": sim_cali_station_case4_transferability,
+                "sim_vali": sim_vali_station_case4_transferability,
+            }
+        }
+        
+        ax_annotations = ["(a)", "(b)", "(c)", "(d)"]
+
+        def aggregate_series(values, date_index, scale):
+            series = pd.Series(np.asarray(values, dtype=float), index=pd.DatetimeIndex(date_index))
+            if scale == "daily":
+                return series.index, series.values
+            elif scale == "monthly":
+                series = series.resample("MS").mean()
+                return series.index, series.values
+            else:
+                raise ValueError(f"Unsupported scale: {scale}")
+
+        def plot_one_scale(scale="daily"):
+            if scale == "daily":
+                left_marker_size = 6
+                right_marker_size = 7
+                scatter_label = "Daily values"
+                file_suffix = "daily"
+                year_locator = mdates.YearLocator()
+            else:
+                left_marker_size = 12
+                right_marker_size = 14
+                scatter_label = "Monthly values"
+                file_suffix = "monthly"
+                year_locator = mdates.YearLocator(2)
+            
+            fig, axes = plt.subplots(
+                2, 2,
+                figsize=(15, 7.2),
+                gridspec_kw={
+                    "left": 0.07,
+                    "right": 0.94,
+                    "bottom": 0.1,
+                    "top": 0.94,
+                    "wspace": 0.10,
+                    "hspace": 0.08,
+                    "width_ratios": [2.9, 1.05]
+                }
+            )
+            
+            for row, (case_name, case_info) in enumerate(case_series_dict.items()):
+                ax_ts = axes[row, 0]
+                ax_scatter = axes[row, 1]
+                ax_scatter.set_box_aspect(1)
+                
+                cali_dates_plot, obs_cali_plot = aggregate_series(obs_cali_station, calibrate_date_eval, scale)
+                vali_dates_plot, obs_vali_plot = aggregate_series(obs_vali_station, verify_date_eval, scale)
+                total_dates_plot, total_sim_plot = aggregate_series(
+                    np.concatenate([case_info["sim_cali"], case_info["sim_vali"]]),
+                    total_date_eval,
+                    scale
+                )
+                
+                ax_ts.plot(
+                    cali_dates_plot,
+                    obs_cali_plot,
+                    "k-",
+                    linewidth=1.1,
+                    label="Obs (cali)"
+                )
+                ax_ts.plot(
+                    vali_dates_plot,
+                    obs_vali_plot,
+                    "b-",
+                    linewidth=1.1,
+                    label="Obs (vali)"
+                )
+                ax_ts.scatter(
+                    total_dates_plot,
+                    total_sim_plot,
+                    color="r",
+                    s=left_marker_size,
+                    alpha=0.8,
+                    linewidths=0,
+                    label="Sim",
+                    zorder=3
+                )
+                ax_ts.set_xlim(total_dates_plot[0], total_dates_plot[-1])
+                ax_ts.set_ylim(bottom=0)
+                ax_ts.xaxis.set_major_locator(year_locator)
+                ax_ts.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+                ax_ts.text(0.02, 0.96, ax_annotations[row * 2], transform=ax_ts.transAxes,
+                           ha="left", va="top", fontsize=16, fontweight="bold")
+                
+                if row == 0:
+                    ax_ts.legend(loc="upper right", fontsize=10, frameon=False)
+                    ax_ts.tick_params(labelbottom=False)
+                else:
+                    ax_ts.tick_params(labelbottom=True)
+            
+            scatter_configs = [
+                {
+                    "ax": axes[0, 1],
+                    "x": sim_cali_station_case4,
+                    "y": sim_cali_station_case4_transferability,
+                    "date_index": calibrate_date_eval,
+                    "annotation": ax_annotations[1],
+                    "color": "k",
+                },
+                {
+                    "ax": axes[1, 1],
+                    "x": sim_vali_station_case4,
+                    "y": sim_vali_station_case4_transferability,
+                    "date_index": verify_date_eval,
+                    "annotation": ax_annotations[3],
+                    "color": "b",
+                }
+            ]
+            
+            for i, scatter_info in enumerate(scatter_configs):
+                ax = scatter_info["ax"]
+                _, x = aggregate_series(scatter_info["x"], scatter_info["date_index"], scale)
+                _, y = aggregate_series(scatter_info["y"], scatter_info["date_index"], scale)
+                x = np.asarray(x, dtype=float)
+                y = np.asarray(y, dtype=float)
+                valid_mask = np.isfinite(x) & np.isfinite(y)
+                x = x[valid_mask]
+                y = y[valid_mask]
+                
+                scatter_handle = ax.scatter(
+                    x,
+                    y,
+                    s=right_marker_size,
+                    color=scatter_info["color"],
+                    alpha=1.0,
+                    linewidths=0,
+                    label=scatter_label,
+                    zorder=3
+                )
+                
+                fit_coeff = np.polyfit(x, y, deg=1)
+                lim_max = max(np.max(x), np.max(y))
+                lim_max = max(lim_max, np.max(np.polyval(fit_coeff, np.array([0, lim_max]))))
+                fit_x = np.array([0, lim_max])
+                fit_y = np.polyval(fit_coeff, fit_x)
+                
+                one_to_one_handle = ax.plot(
+                    [0, lim_max],
+                    [0, lim_max],
+                    linestyle="--",
+                    color="0.6",
+                    linewidth=1.1,
+                    label="1:1",
+                    zorder=1
+                )[0]
+                fit_handle = ax.plot(
+                    fit_x,
+                    fit_y,
+                    color="r",
+                    linewidth=1.2,
+                    label="LS fit",
+                    zorder=2
+                )[0]
+                
+                ax.set_xlim(0, lim_max * 1.03)
+                ax.set_ylim(0, lim_max * 1.03)
+                ax.text(0.05, 0.96, scatter_info["annotation"], transform=ax.transAxes,
+                        ha="left", va="top", fontsize=16, fontweight="bold")
+                
+                if i == 0:
+                    ax.legend(
+                        handles=[scatter_handle, one_to_one_handle, fit_handle],
+                        labels=[f"{scatter_label} (cali)", "1:1", "LS fit"],
+                        loc="lower right",
+                        fontsize=10,
+                        frameon=False
+                    )
+                    ax.tick_params(labelbottom=False)
+                else:
+                    ax.legend(
+                        handles=[scatter_handle],
+                        labels=[f"{scatter_label} (vali)"],
+                        loc="lower right",
+                        fontsize=10,
+                        frameon=False
+                    )
+            
+            left_col_center = (axes[0, 0].get_position().x0 + axes[0, 0].get_position().x1) / 2
+            right_col_left = axes[0, 1].get_position().x0
+            right_col_center = (axes[0, 1].get_position().x0 + axes[0, 1].get_position().x1) / 2
+            fig.text(0.02, 0.5, r"Streamflow (m$^3$ s$^{-1}$)", rotation=90, ha="center", va="center")
+            fig.text(
+                right_col_left - 0.035, 0.5,
+                "Transfer-based simulation",
+                rotation=90,
+                ha="center",
+                va="center",
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6}
+            )
+            fig.text(left_col_center, 0.03, "Date", ha="center", va="center")
+            fig.text(
+                right_col_center, 0.03,
+                "Case 4 calibration simulation",
+                ha="center",
+                va="center",
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.4}
+            )
+            
+            save_path = os.path.join(
+                evb_dir_modeling.CalibrateVIC_dir,
+                "case_40_best_inds",
+                f"Case4_transferability_{station_name_transferability}_compare_{file_suffix}.tiff"
+            )
+            fig.savefig(save_path, dpi=300, bbox_inches="tight")
+            plt.show(block=True)
+            plt.close(fig)
+        
+        plot_one_scale(scale="daily")
+        plot_one_scale(scale="monthly")
+    
+
 if __name__ == "__main__":
     # set date
     warmup_date, warmup_date_eval, calibrate_date, calibrate_date_eval, verify_date, verify_date_eval, total_date, total_date_eval, plot_date_dict = set_date(timestep, timestep_evaluate)
     
     # plot results
-    # plot_performance_table()
+    plot_performance_table()
     # plot_taylor()
     # plot_metrics_evaluation()
     # plot_scatter_comparison()
     # plot_fdc()
     # plot_water_balance_comparison_pie()
+    # plot_water_balance_comparison_barchart()
     # plot_spatial_pattern()
-    # plot_parameter_identifiability()
+    # plot_parameter_identifiability(cns_thesis_plot=False)
     # plot_calibration_process(case_name="case1")
     # plot_calibration_process(case_name="case5")
     # plot_soil_layer_depths_compare_temporalpattern(ind=0)
@@ -2964,4 +3668,6 @@ if __name__ == "__main__":
     # plot_soil_layer_depths_compare_params_flows(ind=0)
     # plot_RVIC_parameters_compare_res()
     # plot_performance_statistical_evaluation()
-    plot_high_flow_low_flow_compare_Exp_1()
+    # plot_high_flow_low_flow_compare_Exp_1()
+    # plot_RVIC_param_MPR_refinement()
+    # plot_case4_transferability()

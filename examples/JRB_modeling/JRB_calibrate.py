@@ -219,7 +219,7 @@ class NSGAII_VIC_MO(NSGAII_Base):
         logger.debug("Set the global parameters successfully")     
         
         
-    def get_obs(self, type="calibration"):
+    def get_obs(self, get_type="calibration"):
         logger.debug("Getting observation... ...")
         
         # set obs
@@ -227,12 +227,24 @@ class NSGAII_VIC_MO(NSGAII_Base):
 
         n_warmup = len(self.warmup_date_eval)
         n_calibration = len(self.calibrate_date_eval)
-        n_verification = len(self.verify_date_eval)
+        n_validation = len(self.verify_date_eval)
+
+        if get_type == "calibration":
+            start_index = n_warmup
+            end_index = n_warmup + n_calibration
+        elif get_type == "validation":
+            start_index = n_warmup + n_calibration
+            end_index = n_warmup + n_calibration + n_validation
+        elif get_type == "total":
+            start_index = 0
+            end_index = -1
+        else:
+            logger.error("input right get_type")
 
         # read streamflow
         basin_shp_with_streamflow = self.dpc_VIC_level3.get_data_from_cache("streamflow")[0]
         streamflow = basin_shp_with_streamflow.loc[0, "stationdata_streamflow"]
-        self.obs["streamflow(m3/s)"] = streamflow.iloc[n_warmup:n_warmup+n_calibration]
+        self.obs["streamflow(m3/s)"] = streamflow.iloc[start_index:end_index]
         
         # read GLEAM: SMtotal
         grid_shp_with_GLEAM_sm = self.dpc_VIC_level1_GLEAM.get_data_from_cache("GLEAM_sm")[0]
@@ -244,7 +256,7 @@ class NSGAII_VIC_MO(NSGAII_Base):
         
         idx_2d = (self.rows_index_level1, self.cols_index_level1)
         GLEAM_SMtotal[idx_2d] = np.stack(grid_shp_with_GLEAM_sm["SMtotal(mm)"].values)
-        self.obs["GLEAM_SMtotal(mm)"] = np.transpose(GLEAM_SMtotal[:, :, n_warmup:n_warmup+n_calibration], (2, 0, 1))
+        self.obs["GLEAM_SMtotal(mm)"] = np.transpose(GLEAM_SMtotal[:, :, start_index:end_index], (2, 0, 1))
 
         # read GLEAM: E
         grid_shp_with_GLEAM_E = self.dpc_VIC_level1_GLEAM.get_data_from_cache("GLEAM_E")[0]
@@ -256,17 +268,26 @@ class NSGAII_VIC_MO(NSGAII_Base):
         
         idx_2d = (self.rows_index_level1, self.cols_index_level1)
         GLEAM_E[idx_2d] = np.stack(grid_shp_with_GLEAM_E["E(mm)"].values)
-        self.obs["GLEAM_E(mm)"] = np.transpose(GLEAM_E[:, :, n_warmup:n_warmup+n_calibration], (2, 0, 1))
+        self.obs["GLEAM_E(mm)"] = np.transpose(GLEAM_E[:, :, start_index:end_index], (2, 0, 1))
         
         logger.debug("Get the observation successfully")
         
-    def get_sim(self, type="calibration"):
+    def get_sim(self, get_type="calibration"):
         logger.debug("Getting simulation... ...")
         
         # set sim, calibration period
         n_warmup = len(self.warmup_date_eval)
         n_calibration = len(self.calibrate_date_eval)
         n_verification = len(self.verify_date_eval)
+
+        if get_type == "calibration":
+            start_index = n_warmup
+        elif get_type == "validation":
+            start_index = n_warmup + n_calibration
+        elif get_type == "total":
+            start_index = 0
+        else:
+            logger.error("input right get_type")
 
         self.sim = {}
 
@@ -291,20 +312,20 @@ class NSGAII_VIC_MO(NSGAII_Base):
             sim_time = sim_dataset["time"]
 
             sim_time = num2date(sim_time[:], sim_time.units, sim_time.calendar)
-            sim_time = sim_time[n_warmup:]
+            sim_time = sim_time[start_index:]
             logger.info(f"get simluation between {sim_time[0].year, sim_time[0].month, sim_time[0].day}-{sim_time[-1].year, sim_time[-1].month, sim_time[-1].day}")
 
             # streamflow: OUT_DISCHARGE
             outlet_index = np.where(sim_lat==self.snaped_outlet_lats[0])[0][0], np.where(sim_lon==self.snaped_outlet_lons[0])[0][0]  # lat, lon
-            self.sim["streamflow(m3/s)"] = sim_dataset.variables["OUT_DISCHARGE"][n_warmup:, outlet_index[0], outlet_index[1]]
+            self.sim["streamflow(m3/s)"] = sim_dataset.variables["OUT_DISCHARGE"][start_index:, outlet_index[0], outlet_index[1]]
 
             # baseflow: OUT_BASEFLOW
 
             # sm: OUT_SOIL_MOIST
-            self.sim["SMtotal(mm)"] = np.nansum(sim_dataset.variables["OUT_SOIL_MOIST"][n_warmup:, :, :, :], axis=1)
+            self.sim["SMtotal(mm)"] = np.nansum(sim_dataset.variables["OUT_SOIL_MOIST"][start_index:, :, :, :], axis=1)
 
             # E: OUT_EVAP
-            self.sim["E(mm)"] = sim_dataset.variables["OUT_EVAP"][n_warmup:, :, :]
+            self.sim["E(mm)"] = sim_dataset.variables["OUT_EVAP"][start_index:, :, :]
 
         logger.debug("Get the simulation successfully")
         
@@ -565,10 +586,8 @@ class NSGAII_VIC_MO(NSGAII_Base):
             globalParam.write(f)
 
         logger.info("Adjusting RVIC parameters successfully")
-        
-    def evaluate(self, ind):
-        logger.info("Starting evaluate individual... ...")
-
+    
+    def simulate(self, ind):
         # format dtype
         ind_format = [t(v) for v, t in zip(ind, self.paramManager.vector_types())]
         
@@ -591,7 +610,7 @@ class NSGAII_VIC_MO(NSGAII_Base):
         
         if constraint_destroy:
             logger.warning("Invalid parameters detected. Assigning fitness = -9999.0")
-            return (-9999.0, -9999.0, -9999.0)
+            return False
 
         # Adjust params_dataset_level1 based on params_dataset_level0
         logger.info("Adjusting params_dataset_level1")
@@ -610,6 +629,16 @@ class NSGAII_VIC_MO(NSGAII_Base):
         remove_files(self.evb_dir.VICResults_dir)
         remove_and_mkdir(self.evb_dir.VICLog_dir)
         out_vic = self.run_vic()
+
+        return True
+
+    def evaluate(self, ind):
+        logger.info("Starting evaluate individual... ...")
+        sim_right = self.simulate(ind)
+
+        if not sim_right:
+            return (-9999.0, -9999.0, -9999.0)
+        
         # self.sim_fn = [fn for fn in os.listdir(self.evb_dir.VICResults_dir) if fn.endswith(".nc")][0]
         # self.sim_path = os.path.join(self.evb_dir.VICResults_dir, self.sim_fn)
 
@@ -736,6 +765,72 @@ class NSGAII_VIC_MO(NSGAII_Base):
 
         return fitness
 
+    def get_calibrated_params(self):
+        self.all_pop = [h[0] for h in self.history]  # generation * 20
+        self.all_front = [h[1] for h in self.history]  # generation
+        self.first_pop = self.all_pop[0]
+        self.first_front = self.all_front[0][0]
+        self.last_pop = self.all_pop[-1]
+        self.last_front = self.all_front[-1][0]
+
+    def plot_calibrate_process(self):
+        names_plot= ["Q", "SM", "ET"]
+
+        f, axes = plt.subplots(nrows=len(names_plot), ncols=len(names_plot),
+                               sharex=True, sharey=True,
+                            gridspec_kw={"wspace": 0.25, "hspace": 0.25,
+                                            "left":0.1, "right": 0.95,
+                                            "bottom": 0.1, "top": 0.95})
+        
+        for i in range(len(names_plot)):
+            for j in range(len(names_plot)):
+                ax = axes[i, j]
+                # transform
+                # transform_function_i = transform_general_function if (i != len(names_plot) - 1) else transform_RMSE_function
+                # transform_function_j = transform_general_function if (j != len(names_plot) - 1) else transform_RMSE_function
+                
+                # plot start
+                first_Pop_y = [ind.fitness.values[i] for ind in self.first_pop]
+                first_Pop_x = [ind.fitness.values[j] for ind in self.first_pop]
+                first_front_y = [ind.fitness.values[i] for ind in self.first_front]
+                first_front_x = [ind.fitness.values[j] for ind in self.first_front]
+                
+                ax.plot(first_Pop_x, first_Pop_y, '.', color="lightgrey", ms=4, zorder=5, alpha=0.5)  # ms=3
+                ax.plot(first_front_x, first_front_y, 'b.', zorder=10, ms=3)  # ms=4
+
+                # plot end
+                last_Pop_y = [ind.fitness.values[i] for ind in self.last_pop]
+                last_Pop_x = [ind.fitness.values[j] for ind in self.last_pop]
+                last_front_y = [ind.fitness.values[i] for ind in self.last_front]
+                last_front_x = [ind.fitness.values[j] for ind in self.last_front]
+                
+                ax.plot(last_Pop_x, last_Pop_y, '.', color="grey", ms=5, zorder=5, alpha=0.5)  # ms=3
+                ax.plot(last_front_x, last_front_y, 'r.', zorder=10, ms=3)  # ms=5
+                
+                # set
+                if i == len(names_plot) - 1:
+                    ax.set_xlabel(names_plot[j], fontdict={'family':'Arial', 'weight':'bold'})
+                if j == 0:
+                    ax.set_ylabel(names_plot[i], fontdict={'family':'Arial', 'weight':'bold'})
+                    
+                # ax.set_xlim([0, 1])
+                # ax.set_ylim([0, 1])
+
+        f.savefig(os.path.join(self.evb_dir.VICResults_fig_dir, "calibrate_process.tiff"))
+
+    def select_bestind(self):
+        fitness_streamflow = [ind.fitness.values[0] for ind in self.last_front]
+        fitness_SM = [ind.fitness.values[1] for ind in self.last_front]
+        fitness_ET = [ind.fitness.values[2] for ind in self.last_front]
+        index_max_streamflow = np.argmax(fitness_streamflow)
+    
+    def simulate_best(self):
+        best_ind = self.last_front[0]
+        
+        # sim
+        sim_right = self.simulate(best_ind)
+        print(f"sim_right: {sim_right}")
+
     @staticmethod
     def operatorMate(parent1, parent2, low, up):
         logger.debug("Performing crossover between two parents... ...")
@@ -813,9 +908,9 @@ def calibrate_JRB():
                 "STARTYEAR": str(warmup_date_period[0][:4]),
                 "STARTMONTH": str(int(warmup_date_period[0][4:6])),
                 "STARTDAY": str(int(warmup_date_period[0][6:8])),
-                "ENDYEAR": str(calibrate_date_period[1][:4]),
-                "ENDMONTH": str(int(calibrate_date_period[1][4:6])),
-                "ENDDAY": str(int(calibrate_date_period[1][6:8])),
+                "ENDYEAR": str(verify_date_period[1][:4]),  # calibrate_date_period
+                "ENDMONTH": str(int(verify_date_period[1][4:6])),  # calibrate_date_period
+                "ENDDAY": str(int(verify_date_period[1][6:8])),  # calibrate_date_period
                 "OUT_TIME_UNITS": "DAYS",
             },
             "Output": {"AGGFREQ": "NDAYS   1"},
@@ -854,9 +949,13 @@ def calibrate_JRB():
     )
     
     # calibrate
-    calibrate_bool = True
+    calibrate_bool = False
     if calibrate_bool:
         nsgaII_VIC_MO.run()
+
+    # simulation
+    nsgaII_VIC_MO.get_calibrated_params()
+    nsgaII_VIC_MO.simulate_best()
 
 
 if __name__ == "__main__":

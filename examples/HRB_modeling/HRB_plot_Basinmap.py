@@ -10,8 +10,9 @@ import cartopy.feature as cfeature
 import geopandas as gpd
 import rasterio
 import matplotlib.patheffects as pe
-
+import matplotlib.patches as mpatches
 from general_info import *
+import numpy as np
 
 from easy_vic_build.tools.plot_func.plot_utilities import set_boundary, set_xyticks, get_NDVI_cmap, get_colorbar, get_UMD_LULC_cmap
 from easy_vic_build.tools.plot_func.plot_map import soft_hillshade, light_gray_dem, plot_Basin_map
@@ -19,6 +20,8 @@ from easy_vic_build.tools.utilities import readdpc
 from easy_vic_build.tools.dpc_func.basin_grid_func import createArray_from_gridshp, createStand_grids_lat_lon_from_gridshp
 
 from HRB_build_dpc import dataProcess_VIC_level0_HRB, dataProcess_VIC_level1_HRB, dataProcess_VIC_level2_CMFD_HRB, dataProcess_VIC_level3_HRB
+plt.rcParams['font.family']='Arial'
+plt.rcParams['font.size']=12
 
 def plot_basin_map_combine(
     evb_dir_hydroanalysis,
@@ -259,10 +262,179 @@ def plot_basin_map_paper(evb_dir_hydroanalysis, evb_dir_modeling):
     
     # plot location and grids
     ax2 = axes[1]
+
+def plot_lulc_analysis():
+    lulc_fp = r"F:\research\Research\ModelingUncertainty_hanjiang\data\LULC\clipped_CNLUCC.tif"
+    lulc_dataset = rasterio.open(lulc_fp, mode="r")
+    lulc_band = lulc_dataset.read(1)
+    lulc_band_flatten = lulc_band.flatten()
+    lulc_band_flatten_valid = lulc_band_flatten[lulc_band_flatten != lulc_dataset.nodata]
     
+    unique, counts = np.unique(lulc_band_flatten_valid, return_counts=True)
+
+    df = pd.DataFrame({
+        "class_id": unique,
+        "count": counts
+    })
+
+    df["percentage"] = df["count"] / df["count"].sum() * 100
+
+    # =========================
+    # 2. 细分类名称映射
+    # =========================
+    class_names = {
+        11: "Irrigated paddy field",
+        12: "Rainfed cropland",
+        21: "Forested land",
+        22: "Shrubland",
+        23: "Sparse forest",
+        24: "Other forest land",
+        31: "High-cover grassland",
+        32: "Medium-cover grassland",
+        33: "Low-cover grassland",
+        41: "River / Canal",
+        42: "Lake",
+        43: "Reservoir / Pond",
+        45: "Tidal flat",
+        46: "Floodplain",
+        51: "Urban area",
+        52: "Rural residential",
+        53: "Other built-up land",
+        61: "Sandy land",
+        63: "Saline land",
+        64: "Wetland",
+        65: "Bare land",
+        66: "Bare rock"
+    }
+
+    df["class_name"] = df["class_id"].map(class_names)
+
+    # =========================
+    # 3. 大类分类函数
+    # =========================
+    def classify_major(cat):
+        if cat in [11, 12]:
+            return "Cropland"
+        elif cat in [21, 22, 23, 24]:
+            return "Forest"
+        elif cat in [31, 32, 33]:
+            return "Grassland"
+        elif cat in [41, 42, 43, 45, 46]:
+            return "Water bodies"
+        elif cat in [51, 52, 53]:
+            return "Urban / Built-up"
+        else:
+            return "Unused land"
+
+    df["major_class"] = df["class_id"].apply(classify_major)
+
+    # =========================
+    # 4. Major统计
+    # =========================
+    df_major = df.groupby("major_class")["count"].sum().reset_index()
+    df_major["percentage"] = df_major["count"] / df_major["count"].sum() * 100
+
+    # =========================
+    # 5. Anthropogenic vs Natural
+    # =========================
+    def anthro_vs_natural(cat):
+        if cat in [11, 12, 51, 52, 53]:
+            return "Anthropogenic"
+        else:
+            return "Natural"
+
+    df["group"] = df["class_id"].apply(anthro_vs_natural)
+
+    df_group = df.groupby("group")["count"].sum().reset_index()
+    df_group["percentage"] = df_group["count"] / df_group["count"].sum() * 100
+
+    # 顺序固定（论文习惯）
+    df_group = df_group.set_index("group").loc[["Natural", "Anthropogenic"]].reset_index()
+
+    # =========================
+    # 6. 配色（统一语义）
+    # =========================
+    color_map = {
+        "Cropland": "#FB8C00",
+        "Forest": "#2E7D32",
+        "Grassland": "#66BB6A",
+        "Water bodies": "#1E88E5",
+        "Urban / Built-up": "#D32F2F",
+        "Unused land": "#9E9E9E"
+    }
+
+    pie_colors = {
+        "Natural": "#4CAF50",
+        "Anthropogenic": "#E64A19"
+    }
+
+    # =========================
+    # 7. 排序
+    # =========================
+    df_sorted = df.sort_values(["major_class", "percentage"], ascending=[True, False])
+    df_major_sorted = df_major.sort_values("percentage", ascending=False)
+
+    # =========================
+    # 8. 绘图（三联图）
+    # =========================
+
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5))
+
+    # -------- (a) 细分类（继承大类颜色） --------
+    colors_a = [color_map[m] for m in df_sorted["major_class"]]
+
+    axes[0].barh(
+        df_sorted["class_name"],
+        df_sorted["percentage"],
+        color=colors_a
+    )
+    axes[0].invert_yaxis()
+    axes[0].set_xlabel("Percentage (%)")
+
+    # 分组分隔线（增强结构）
+    major_changes = df_sorted["major_class"].ne(df_sorted["major_class"].shift())
+    for i in np.where(major_changes)[0]:
+        axes[0].axhline(i - 0.5, color='gray', linewidth=0.5)
+
+    # -------- (b) Major classes --------
+    colors_b = [color_map[m] for m in df_major_sorted["major_class"]]
+
+    axes[1].bar(
+        df_major_sorted["major_class"],
+        df_major_sorted["percentage"],
+        color=colors_b
+    )
+    axes[1].set_ylabel("Percentage (%)")
+    axes[1].tick_params(axis='x', rotation=30)
     
+    # -------- (c) Anthropogenic vs Natural --------
+    axes[2].pie(
+        df_group["percentage"],
+        labels=df_group["group"],
+        autopct='%1.1f%%',
+        colors=[pie_colors[g] for g in df_group["group"]],
+        startangle=90,
+        wedgeprops={'edgecolor': 'white'}
+    )
+
+    # =========================
+    # 9. 全局美化
+    # =========================
+    for ax in axes[:2]:
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+
+    # legend（统一说明颜色）
+    handles = [mpatches.Patch(color=v, label=k) for k, v in color_map.items()]
+    # axes[1].legend(handles=handles, bbox_to_anchor=(1.05, 1), loc='upper left')
+
+    fig.savefig(os.path.join(r"F:\research\Research\ModelingUncertainty_hanjiang", "fig_LULC_analysis.tiff"), dpi=300, bbox_inches="tight")
+    plt.tight_layout()
+    plt.show(block=True)
+
 if __name__ == "__main__":
     # plot_basin_map_JRB(evb_dir_hydroanalysis, evb_dir_modeling)
     # plot_basin_map_combine(evb_dir_hydroanalysis, evb_dir_modeling)
-    plot_basin_map_paper(evb_dir_hydroanalysis, evb_dir_modeling)
+    # plot_basin_map_paper(evb_dir_hydroanalysis, evb_dir_modeling)
+    plot_lulc_analysis()
     

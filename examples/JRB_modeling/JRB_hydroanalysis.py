@@ -5,7 +5,7 @@
 import os
 from JRB_build_evb_dir import build_modeling_dir
 from easy_vic_build.tools.hydroanalysis_func.mosaic_dem import merge_dems
-from easy_vic_build.build_hydroanalysis import buildHydroanalysis_level0, buildHydroanalysis_level1
+from easy_vic_build.build_hydroanalysis import buildHydroanalysis_level0, buildHydroanalysis_level1, buildRivernetwork_level1
 from easy_vic_build.tools.utilities import *
 from JRB_build_dpc import dataProcess_VIC_level0_JRB, dataProcess_VIC_level1_JRB, dataProcess_VIC_level3_JRB
 from general_info import *
@@ -129,18 +129,32 @@ def hydroanalysis_level1_JRB(station_name, model_scale, reverse_lat):
     params_dataset_level0.close()
     params_dataset_level1.close()
     
-    
+
+def buildRivernetwork_level1_JRB(evb_dir_modeling, threshold=None):
+    river_network, fig, ax = buildRivernetwork_level1(
+        evb_dir_modeling,
+        threshold=None,
+        flow_direction_dataset=None,
+        domain_dataset=None,
+        plot_bool=True,
+    )
+
+
 if __name__ == "__main__":
     # create dem
     # mosaic_dem_JRB()
     
     # hydroanalysis for level0
-    evb_dir_hydroanalysis_level0 = build_modeling_dir(subname="hydroanalysis")
-    hydroanalysis_level0_JRB(evb_dir_hydroanalysis_level0)
+    # evb_dir_hydroanalysis_level0 = build_modeling_dir(subname="hydroanalysis")
+    # hydroanalysis_level0_JRB(evb_dir_hydroanalysis_level0)
     
     # hydroanalysis for level1
     # hydroanalysis_level1_JRB(station_name, model_scale, reverse_lat)
     
     # clip
-    clip_streamflow_raster_level0(evb_dir_hydroanalysis_level0, station_name, model_scale)
+    # clip_streamflow_raster_level0(evb_dir_hydroanalysis_level0, station_name, model_scale)
+    
+    # buildRivernetwork_level1_JRB
+    # buildRivernetwork_level1_JRB(evb_dir_modeling, )
+    pass
     

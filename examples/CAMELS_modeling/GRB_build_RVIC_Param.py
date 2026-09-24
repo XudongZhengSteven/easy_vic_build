@@ -2,58 +2,34 @@
 # author: Xudong Zheng
 # email: z786909151@163.com
 
-from easy_vic_build.build_RVIC_Param import *
-from easy_vic_build.Evb_dir_class import Evb_dir
-from easy_vic_build.tools.utilities import readParam, readdpc, readDomain
-from easy_vic_build.tools.routing_func.create_uh import createGUH
-from easy_vic_build.tools.params_func.params_set import guh_params
-from easy_vic_build.tools.dpc_func.dpc_subclass import dataProcess_VIC_level3
-import geopandas as gpd
-
 from general_info import *
+from easy_vic_build.build_RVIC_Param import buildRVICParam_basic
+from easy_vic_build.tools.utilities import *
+from easy_vic_build.tools.routing_func.create_uh import createGUH
+from easy_vic_build.tools.params_func.params_set import *
+from GRB_build_dpc import dataProcess_VIC_level3_GRB
 
-"""
-general information:
-
-basin set
-106(10_100_km_humid); 240(10_100_km_semi_humid); 648(10_100_km_semi_arid); 
-213(100_1000_km_humid); 38(100_1000_km_semi_humid); 670(10_100_km_semi_arid);
-397(1000_larger_km_humid); 636(1000_larger_km_semi_humid); 580(1000_larger_km_semi_arid) 
-
-grid_res_level0=1km(0.00833)
-grid_res_level1=3km(0.025), 6km(0.055), 8km(0.072), 12km(0.11)
-
-""" 
-
-def test():
-    # general set
-    case_name = f"{basin_index}_{model_scale}"
-    
-    # build dir
-    evb_dir = Evb_dir(cases_home="./examples")
-    evb_dir.builddir(case_name)
-    
+def GRB_build_RVIC_Param(evb_dir_modeling):
     # read params
-    domain_dataset = readDomain(evb_dir)
+    domain_dataset = readDomain(evb_dir_modeling)
     
-    # read dpc
-    dpc_VIC_level3 = readdpc(evb_dir.dpc_VIC_level3_path, dataProcess_VIC_level3)
+    # read outlets
+    dpc_VIC_level3 = dataProcess_VIC_level3_GRB(
+            load_path=evb_dir_modeling._dpc_VIC_level3_path,
+            reset_on_load_failure=False,
+    )
     
     # read snaped outlet gdf
     snaped_outlet_gdf = gpd.read_file(os.path.join(
-        evb_dir.Hydroanalysis_dir,
+        evb_dir_modeling.Hydroanalysis_dir,
         "wbw_working_directory_level1",
         f"snaped_outlets_with_reference.shp"
     ))
     
-    # read station id
-    basin_shp = dpc_VIC_level3.get_data_from_cache("basin_shp")[0]
-    station_id = basin_shp["hru_id"].values[0]
-    
     # build RVICParam_general
-    buildRVICParam_basic(evb_dir, domain_dataset,
+    buildRVICParam_basic(evb_dir_modeling, domain_dataset,
                            ppf_kwargs={
-                               "names": [station_id],
+                               "names": [station_name],
                                "lons": [snaped_outlet_gdf.geometry.x.values[0]],
                                "lats": [snaped_outlet_gdf.geometry.y.values[0]]
                             },
@@ -77,9 +53,8 @@ def test():
                            }
                         )
     
-    # close
     domain_dataset.close()
     
-    
 if __name__ == "__main__":
-    test()
+    GRB_build_RVIC_Param(evb_dir_modeling)
+    

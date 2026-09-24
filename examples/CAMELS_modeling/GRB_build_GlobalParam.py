@@ -1,32 +1,10 @@
 # code: utf-8
 # author: Xudong Zheng
 # email: z786909151@163.com
-
-from easy_vic_build.Evb_dir_class import Evb_dir
-from easy_vic_build.build_GlobalParam import buildGlobalParam
 from general_info import *
+from easy_vic_build.build_GlobalParam import buildGlobalParam
 
-"""
-general information:
-
-basin set
-106(10_100_km_humid); 240(10_100_km_semi_humid); 648(10_100_km_semi_arid); 
-213(100_1000_km_humid); 38(100_1000_km_semi_humid); 670(10_100_km_semi_arid);
-397(1000_larger_km_humid); 636(1000_larger_km_semi_humid); 580(1000_larger_km_semi_arid) 
-
-grid_res_level0=1km(0.00833)
-grid_res_level1=3km(0.025), 6km(0.055), 8km(0.072), 12km(0.11)
-
-""" 
-
-def test():
-    # general set
-    case_name = f"{basin_index}_{model_scale}"
-    
-    # build dir
-    evb_dir = Evb_dir(cases_home="./examples")
-    evb_dir.builddir(case_name)
-
+def GRB_build_GlobalParam(evb_dir_modeling):
     # set GlobalParam_dict
     GlobalParam_dict = {"Simulation":{"MODEL_STEPS_PER_DAY": "1",
                                       "SNOW_STEPS_PER_DAY": "24",
@@ -39,14 +17,13 @@ def test():
                                       "ENDDAY": str(int(date_period[1][6:8])),
                                       "OUT_TIME_UNITS": "DAYS"},
                         "Output": {"AGGFREQ": "NDAYS   1"},
-                        "OUTVAR1": {"OUTVAR": ["OUT_RUNOFF", "OUT_BASEFLOW", "OUT_DISCHARGE"]}
+                        "OUTVAR1": {"OUTVAR": ["OUT_RUNOFF", "OUT_BASEFLOW", "OUT_DISCHARGE"]},
+                        "Param": {"BASEFLOW": "NIJSSEN2001"}  # "ARNO", "NIJSSEN2001"
                         }
 
     # buildGlobalParam
-    buildGlobalParam(evb_dir, GlobalParam_dict)
-
+    buildGlobalParam(evb_dir_modeling, GlobalParam_dict)
 
 if __name__ == "__main__":
-    test()   
-    
+    GRB_build_GlobalParam(evb_dir_modeling)
     
