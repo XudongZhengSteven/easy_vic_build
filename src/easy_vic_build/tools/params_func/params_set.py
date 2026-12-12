@@ -631,7 +631,7 @@ class ParamManager:
             "names": names,
         }
 
-    def vector_bounds(self, get_free=True):
+    def vector_bounds(self, get_free=False):
         """
         Return a flat list of (min, max) tuples for each scalar parameter.
 
@@ -659,7 +659,7 @@ class ParamManager:
             
         return bounds
 
-    def vector_types(self, get_free=True):
+    def vector_types(self, get_free=False):
         """
         Get flattened list of parameter types.
 

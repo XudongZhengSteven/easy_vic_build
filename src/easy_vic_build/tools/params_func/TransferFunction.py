@@ -274,7 +274,7 @@ class TF_VIC:
     @staticmethod
     def expt(b_retcurve, g1, g2):
         """
-        Calculate the exponent in Campbell's equation for hydraulic conductivity.
+        Calculate the exponent in Campbell's equation for hydraulic conductivity. (Brooks-Corey relationship)
 
         Parameters
         ----------
