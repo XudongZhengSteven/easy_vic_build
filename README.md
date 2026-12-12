@@ -106,13 +106,12 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ## Citation
 
-If you use this package in your research, please cite it as follows:
+If you use Easy VIC Build (EVB) in your research, please cite:
 
-```plaintext
-Zheng, X., Liu, D., Tang, Q., Li, Q., & Wang, H. (under review). An open-source Python framework for the scalable deployment and advanced applications of the Variable Infiltration Capacity (VIC) model. *Environmental Modelling & Software*.
-
-Retrieved from https://github.com/XudongZhengSteven/easy_vic_build
-```
+Zheng, X., Liu, D., Tang, Q., Li, Q., Liao, H., & Wang, H. (2026).
+An open-source Python framework for the flexible deployment and advanced applications of the Variable Infiltration Capacity (VIC) model.
+*Geoscientific Model Development*, 19(21), 10503–10531.
+<https://doi.org/10.5194/gmd-19-10503-2026>
 
 ## TODO
 
