@@ -71,7 +71,7 @@ def cal_VP_from_RH_es(RH_100, es_kPa):
 
 
 def cal_VP_from_prs_sh(prs_kPa, sh_kg_per_kg):
-    """Calculate vapor pressure from air pressure and specific humidity.
+    """Calculate vapor pressure from air pressure and specific humidity. (Recommended)
 
     Parameters
     ----------
@@ -88,11 +88,11 @@ def cal_VP_from_prs_sh(prs_kPa, sh_kg_per_kg):
     Notes
     -----
     Formula:
-    ``e = q * p / (0.622 + q)``,
+    ``e = q * p / (0.622 +  0.378 * q)``,
     where ``q`` is specific humidity (kg kg-1) and ``p`` is pressure (kPa).
     """
-    # Calculate vapor pressure using the formula: VP = sh * prs / (0.622 + sh)
-    e_kPa = sh_kg_per_kg * prs_kPa / (0.622 + sh_kg_per_kg)
+    # Calculate vapor pressure using the formula: VP = sh * prs / (0.622 +  0.378 * sh)
+    e_kPa = sh_kg_per_kg * prs_kPa / (0.622 + 0.378 * sh_kg_per_kg)
     
     return e_kPa
 
